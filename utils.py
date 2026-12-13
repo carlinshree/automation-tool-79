@@ -1,36 +1,44 @@
-import time
-import random
 import functools
+import time
+import logging
 from typing import Callable, Any
 
-def retry_with_backoff(retries: int = 3, backoff_in_seconds: float = 1.0):
-    """
-    Decorator to retry network operations with exponential backoff.
-    """
-    def decorator(func: Callable):
+# Logger setup for automation-tool-79
+logger = logging.getLogger(__name__)
+
+def memoize_with_expiry(ttl_seconds: int = 300) -> Callable:
+    """Cache function results with a time-to-live mechanism."""
+    def decorator(func: Callable) -> Callable:
+        cache = {}
+
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
-            x = 0
-            while True:
-                try:
-                    return func(*args, **kwargs)
-                except Exception as e:
-                    if x == retries:
-                        raise e
-                    
-                    sleep = (backoff_in_seconds * 2 ** x) + random.uniform(0, 1)
-                    time.sleep(sleep)
-                    x += 1
+            key = (args, frozenset(kwargs.items()))
+            now = time.time()
+            
+            if key in cache:
+                result, timestamp = cache[key]
+                if now - timestamp < ttl_seconds:
+                    return result
+            
+            result = func(*args, **kwargs)
+            cache[key] = (result, now)
+            return result
         return wrapper
     return decorator
 
-@retry_with_backoff(retries=3, backoff_in_seconds=2.0)
-def network_request_mock(url: str):
-    """
-    Example function demonstrating retry logic for connectivity.
-    """
-    print(f"Attempting request to {url}")
-    # Simulate transient network failure
-    if random.random() < 0.7:
-        raise ConnectionError("Transient network error occurred")
-    return "Success"
+def batch_process(items: list, chunk_size: int = 100) -> list:
+    """Generator for memory-efficient batch processing of large lists."""
+    for i in range(0, len(items), chunk_size):
+        yield items[i:i + chunk_size]
+
+def timing_decorator(func: Callable) -> Callable:
+    """Performance tracking decorator for core logic analysis."""
+    @functools.wraps(func)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        start = time.perf_counter()
+        result = func(*args, **kwargs)
+        duration = time.perf_counter() - start
+        logger.debug(f"function {func.__name__} executed in {duration:.4f}s")
+        return result
+    return wrapper
