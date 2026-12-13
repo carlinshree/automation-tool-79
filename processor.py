@@ -1,44 +1,42 @@
-import time
-import random
 import logging
-from functools import wraps
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger('automation-tool-79')
 
-def retry_network_operation(max_attempts=3, delay=2, backoff=2):
-    """Decorator for retrying network operations with exponential backoff."""
-    def decorator(func):
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            current_delay = delay
-            for attempt in range(1, max_attempts + 1):
-                try:
-                    return func(*args, **kwargs)
-                except (ConnectionError, TimeoutError) as e:
-                    if attempt == max_attempts:
-                        logger.error(f"Final attempt failed: {e}")
-                        raise
-                    
-                    sleep_time = current_delay + random.uniform(0, 1)
-                    logger.warning(f"Attempt {attempt} failed, retrying in {sleep_time:.2f}s...")
-                    time.sleep(sleep_time)
-                    current_delay *= backoff
-            return None
-        return wrapper
-    return decorator
+class ProcessingError(Exception):
+    pass
 
-@retry_network_operation(max_attempts=3)
-def fetch_data(url):
-    """Mock function representing a volatile network request."""
-    # Simulate network instability
-    if random.random() < 0.7:
-        raise ConnectionError("Server unreachable")
-    return {"status": "success", "url": url}
-
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+def safe_execute(func, *args, **kwargs):
     try:
-        result = fetch_data("https://api.example.com")
-        print(f"Result: {result}")
+        return func(*args, **kwargs)
+    except KeyError as e:
+        logger.error(f'Missing required configuration key: {e}')
+        raise ProcessingError(f'Configuration error: {e}') from e
+    except ValueError as e:
+        logger.error(f'Invalid value encountered: {e}')
+        raise ProcessingError(f'Data validation error: {e}') from e
+    except TypeError as e:
+        logger.error(f'Type mismatch during execution: {e}')
+        raise ProcessingError(f'Type error: {e}') from e
     except Exception as e:
-        print(f"Operation failed after retries: {e}")
+        logger.exception(f'Unexpected error in {func.__name__}: {e}')
+        raise ProcessingError(f'Critical failure: {e}') from e
+
+def process_batch(items, processor_func):
+    results = []
+    errors = []
+    
+    if not isinstance(items, list):
+        logger.warning('Items payload is not a list, converting to single item list')
+        items = [items]
+        
+    for index, item in enumerate(items):
+        try:
+            if item is None:
+                raise ValueError(f'Item at index {index} is null')
+            result = processor_func(item)
+            results.append(result)
+        except Exception as e:
+            logger.warning(f'Skipping item at index {index} due to error: {e}')
+            errors.append({'index': index, 'error': str(e)})
+            
+    return {'results': results, 'errors': errors}
