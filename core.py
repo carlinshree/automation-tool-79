@@ -1,41 +1,41 @@
 import logging
+import sys
+from typing import Any, Optional
 
-def validate_input(data):
-    """Ensures data is a non-empty dictionary."""
-    if not isinstance(data, dict) or not data:
-        raise ValueError("Invalid payload: expected non-empty dictionary")
-    if 'id' not in data:
-        raise KeyError("Invalid payload: missing required key 'id'")
-    return True
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger('automation-tool-79')
 
-def run_processing_loop(queue):
-    """Main orchestration loop for automation-tool-79."""
-    logging.basicConfig(level=logging.INFO)
-    logger = logging.getLogger(__name__)
+def execute_task(data: Any) -> Optional[Any]:
+    """Processes data with integrated boundary checks."""
+    try:
+        if data is None:
+            raise ValueError('input data cannot be null')
+        
+        if not isinstance(data, (dict, list)):
+            raise TypeError(f'unsupported data type: {type(data).__name__}')
+            
+        # Simulated processing logic
+        result = {'status': 'processed', 'payload': data}
+        return result
+
+    except ValueError as e:
+        logger.error(f'validation error: {e}')
+    except TypeError as e:
+        logger.error(f'type mismatch: {e}')
+    except Exception as e:
+        logger.critical(f'unexpected system fault: {str(e)}')
+        sys.exit(1)
     
-    while True:
-        task = queue.get()
-        if task is None:
-            break
-            
-        try:
-            # Validate payload before processing
-            validate_input(task)
-            
-            # Execute core business logic
-            result = task.get("id") * 2
-            logger.info(f"Processed task {task.get('id')}: result {result}")
-            
-        except (ValueError, KeyError) as e:
-            logger.error(f"Skipping invalid task: {e}")
-        except Exception as e:
-            logger.critical(f"Unexpected error: {e}")
-            continue
+    return None
 
-if __name__ == "__main__":
-    from queue import Queue
-    test_queue = Queue()
-    test_queue.put({"id": 10})
-    test_queue.put("bad_data")
-    test_queue.put(None)
-    run_processing_loop(test_queue)
+def main():
+    """Entry point for tool execution flow."""
+    test_inputs = [{}, {'key': 'val'}, None, 123]
+    
+    for item in test_inputs:
+        output = execute_task(item)
+        if output:
+            logger.info(f'success: {output}')
+
+if __name__ == '__main__':
+    main()
