@@ -1,57 +1,44 @@
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-
 # automation-tool-79
 
-`automation-tool-79` is a lightweight Python engine designed to streamline recursive file processing, batch data transformations, and scheduled system maintenance workflows. It provides a clean command-line interface and an extensible API to eliminate repetitive operational tasks without introducing heavy external dependencies.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## Features
+automation-tool-79 is a versatile Python-based utility designed to streamline repetitive digital workflows through modular automation scripts. From managing complex file structures to extracting web data, this tool provides a unified interface for handling daily administrative tasks with minimal manual intervention.
 
-* **Concurrent File Batching:** Processes large directory trees asynchronously using Python's `asyncio` to maximize I/O throughput.
-* **Declarative YAML Workflows:** Define execution chains, retries, and task dependencies in human-readable YAML configurations with strict schema validation.
-* **Safe Dry-Run Engine:** Simulates complex system operations and file modifications without applying changes, logging potential conflicts in advance.
+### Key Features
 
-## Installation
+*   **Intelligent File Organizer**: Automatically categorizes and renames batches of files using regex patterns and metadata extraction logic.
+*   **Headless Web Scraper**: Extracts structured JSON data from target websites using a resource-efficient Selenium implementation.
+*   **SMTP Dispatcher**: Sends templated notifications and reports to mailing lists with full support for dynamic attachments.
+*   **Internal Task Scheduler**: A lightweight cron-like manager to trigger sequences at specific intervals without external dependencies.
 
-Ensure you have Python 3.9 or higher installed. Clone the repository and install the package via `pip`:
+### Installation
+
+Clone the repository and install the required dependencies using pip:
 
 ```bash
 git clone https://github.com/Developer/automation-tool-79.git
 cd automation-tool-79
 pip install -r requirements.txt
-pip install .
 ```
 
-## Quick Start
+### Basic Usage
 
-### Command Line Interface
-
-Validate and execute a local workflow configuration:
-
-```bash
-# Perform a dry run to inspect operations
-automation-79 run --config examples/sync_job.yaml --dry-run
-
-# Execute the workflow
-automation-79 run --config examples/sync_job.yaml
-```
-
-### Python API
-
-Integrate the execution engine directly into your existing scripts:
+The tool is designed for easy integration into existing Python projects or as a standalone script runner.
 
 ```python
-from automation_tool_79 import WorkflowEngine, LoadConfig
+from automation_79 import FileManager, Scraper
 
-# Load task definitions
-config = LoadConfig("examples/sync_job.yaml")
+# Organize a cluttered directory by file type
+fm = FileManager(directory_path="~/Downloads")
+fm.organize_by_extension()
 
-# Initialize and execute engine
-engine = WorkflowEngine(config=config, verbose=True)
-results = engine.run()
+# Scrape a specific header from a webpage
+scraper = Scraper(headless=True)
+content = scraper.fetch_element("https://example.com", css_selector="h1")
 
-print(f"Task completed. Total files processed: {results.processed_count}")
+print(f"Successfully automated: {content}")
 ```
 
-## License
+### License
 
 Distributed under the MIT License. See `LICENSE` for more information.
