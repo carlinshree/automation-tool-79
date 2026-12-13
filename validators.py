@@ -1,31 +1,33 @@
-import re
-from typing import Any, Optional
+import os
+from typing import Any, Dict, List
 
-# regex patterns for validation
-EMAIL_REGEX = re.compile(r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$')
 
-def validate_email(email: str) -> bool:
-    """verify email format correctness"""
-    return bool(EMAIL_REGEX.match(email))
-
-def validate_non_empty(value: Any) -> bool:
-    """check if provided input is not empty"""
-    if value is None:
+def validate_path(path: str) -> bool:
+    """Validate that a file path exists and is readable."""
+    if not path or not isinstance(path, str):
         return False
-    if isinstance(value, str):
-        return len(value.strip()) > 0
-    return bool(value)
+    return os.path.exists(path) and os.access(path, os.R_OK)
 
-def sanitize_input(value: str) -> str:
-    """strip whitespace and clean string input"""
-    return str(value).strip()
 
-class ValidationError(Exception):
-    """custom exception for validation failures"""
-    pass
+def validate_config(config: Dict[str, Any], required_keys: List[str]) -> bool:
+    """Ensure all required keys are present and non-empty in config."""
+    if not isinstance(config, dict):
+        return False
+    
+    for key in required_keys:
+        if key not in config or config[key] is None:
+            return False
+            
+        if isinstance(config[key], str) and not config[key].strip():
+            return False
+            
+    return True
 
-def assert_valid_email(email: Optional[str]) -> str:
-    """raise exception if email is invalid"""
-    if not email or not validate_email(email):
-        raise ValidationError(f"Invalid email format: {email}")
-    return email
+
+def validate_port(port: Any) -> bool:
+    """Validate network port number range."""
+    try:
+        port_num = int(port)
+        return 0 < port_num <= 65535
+    except (ValueError, TypeError):
+        return False
