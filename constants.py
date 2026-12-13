@@ -1,28 +1,38 @@
-import os
-from pathlib import Path
+from typing import Final, Dict, List
 
-# Project path definitions
-BASE_DIR = Path(__file__).resolve().parent.parent
-LOG_DIR = BASE_DIR / "logs"
-DATA_DIR = BASE_DIR / "data"
+# Configuration settings for automation-tool-79
+DEFAULT_TIMEOUT: Final[int] = 30
+MAX_RETRIES: Final[int] = 3
 
-# Application configuration defaults
-DEFAULT_TIMEOUT = 30
-MAX_RETRIES = 3
-CHUNK_SIZE = 1024 * 1024
+# Supported environment types
+ENV_PRODUCTION: Final[str] = "prod"
+ENV_DEVELOPMENT: Final[str] = "dev"
 
-# Environment variable keys
-ENV_API_KEY = "AUTOMATION_API_KEY"
-ENV_LOG_LEVEL = "AUTOMATION_LOG_LEVEL"
+# Error message mapping for logging
+ERROR_MESSAGES: Final[Dict[int, str]] = {
+    404: "Resource not found",
+    500: "Internal server error",
+    503: "Service unavailable"
+}
 
-# Supported file extensions
-ALLOWED_EXTENSIONS = {'.json', '.csv', '.yaml', '.txt'}
+# Supported file extensions for processing
+SUPPORTED_EXTENSIONS: Final[List[str]] = [".json", ".yaml", ".yml"]
 
-# Operation status strings
-STATUS_SUCCESS = "SUCCESS"
-STATUS_FAILED = "FAILED"
-STATUS_PENDING = "PENDING"
+def get_timeout_settings() -> int:
+    """Retrieve the default timeout value for connections.
 
-# Ensure base directories exist on load
-for directory in [LOG_DIR, DATA_DIR]:
-    directory.mkdir(exist_ok=True)
+    Returns:
+        int: Timeout in seconds.
+    """
+    return DEFAULT_TIMEOUT
+
+def validate_environment(env: str) -> bool:
+    """Validate if the provided environment string is supported.
+
+    Args:
+        env: The environment name to validate.
+
+    Returns:
+        bool: True if environment is valid, False otherwise.
+    """
+    return env in [ENV_PRODUCTION, ENV_DEVELOPMENT]
