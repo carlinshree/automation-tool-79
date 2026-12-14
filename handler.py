@@ -1,56 +1,38 @@
-import time
 import logging
-import functools
-from typing import Callable, Any, Type, Tuple
+from typing import Any, Optional
 
-logger = logging.getLogger("automation_tool")
+logger = logging.getLogger(__name__)
 
+class AutomationHandler:
+    def __init__(self, timeout: int = 30):
+        self.timeout = timeout
 
-class NetworkError(Exception):
-    """Raised when network operation fails after maximum retries."""
-    pass
+    def safe_execute(self, func: callable, *args: Any, **kwargs: Any) -> Optional[Any]:
+        """Executes a task with integrated error boundary."""
+        try:
+            return func(*args, **kwargs)
+        except ValueError as ve:
+            logger.error(f"Invalid input data: {ve}")
+        except ConnectionError as ce:
+            logger.warning(f"Network connection interrupted: {ce}")
+        except TimeoutError:
+            logger.error(f"Process exceeded timeout limit of {self.timeout}s")
+        except Exception as e:
+            logger.critical(f"Unexpected system failure: {type(e).__name__} - {e}")
+        return None
 
-
-def retry_on_failure(
-    retries: int = 3,
-    delay: float = 1.0,
-    backoff: float = 2.0,
-    exceptions: Tuple[Type[BaseException], ...] = (Exception,)
-) -> Callable:
-    """Decorator that retries network operations using exponential backoff."""
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            current_delay = delay
-            for attempt in range(1, retries + 1):
-                try:
-                    return func(*args, **kwargs)
-                except exceptions as err:
-                    if attempt == retries:
-                        logger.error("Failed %s after %d retries: %s", func.__name__, retries, err)
-                        raise NetworkError(f"Operation failed after {retries} retries") from err
-
-                    logger.warning(
-                        "Attempt %d/%d for %s failed with error: %s. Retrying in %.1fs...",
-                        attempt, retries, func.__name__, err, current_delay
-                    )
-                    time.sleep(current_delay)
-                    current_delay *= backoff
-        return wrapper
-    return decorator
-
-
-class NetworkHandler:
-    """Manages network requests with configurable retry logic."""
-
-    def __init__(self, max_retries: int = 3, initial_delay: float = 1.0):
-        self.max_retries = max_retries
-        self.initial_delay = initial_delay
-
-    def execute_request(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-        """Executes a target network function wrapped with retry handling."""
-        decorated_func = retry_on_failure(
-            retries=self.max_retries,
-            delay=self.initial_delay
-        )(func)
-        return decorated_func(*args, **kwargs)
+    def process_payload(self, data: Any) -> dict:
+        """Validates and transforms incoming job data."""
+        if not isinstance(data, dict):
+            raise ValueError("Payload must be a dictionary")
+        
+        # Ensure required keys exist to avoid KeyError in downstream processing
+        required_keys = {'id', 'task'}
+        if not required_keys.issubset(data.keys()):
+            raise ValueError(f"Missing required keys: {required_keys - data.keys()}")
+            
+        return {
+            "status": "processed",
+            "task_id": data.get("id"),
+            "payload": data.get("task")
+        }
