@@ -1,39 +1,34 @@
+import time
+import functools
 import logging
-from typing import List, Dict, Any
 
 logger = logging.getLogger(__name__)
 
-class DataProcessor:
-    """Handles batch processing and cleanup for automation tasks."""
+def retry_operation(max_attempts=3, delay=2, backoff=2):
+    """Decorator for retrying network operations with exponential backoff."""
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            attempts = 0
+            current_delay = delay
+            while attempts < max_attempts:
+                try:
+                    return func(*args, **kwargs)
+                except (ConnectionError, TimeoutError) as e:
+                    attempts += 1
+                    if attempts >= max_attempts:
+                        logger.error(f"Final attempt failed for {func.__name__}")
+                        raise e
+                    
+                    logger.warning(f"Attempt {attempts} failed, retrying in {current_delay}s...")
+                    time.sleep(current_delay)
+                    current_delay *= backoff
+        return wrapper
+    return decorator
 
-    def __init__(self, data_source: List[Dict[str, Any]]):
-        self.data = data_source
-
-    def sanitize_records(self) -> List[Dict[str, Any]]:
-        """Removes empty keys and strips whitespace from string values."""
-        cleaned = []
-        for entry in self.data:
-            item = {
-                k: v.strip() if isinstance(v, str) else v
-                for k, v in entry.items() if v is not None
-            }
-            if item:
-                cleaned.append(item)
-        return cleaned
-
-    def process_batch(self) -> bool:
-        """Executes main logic flow with basic logging."""
-        try:
-            processed_data = self.sanitize_records()
-            logger.info(f"Processed {len(processed_data)} valid records")
-            return True
-        except Exception as e:
-            logger.error(f"Batch processing failure: {e}")
-            return False
-
-    def reorganize_structure(self, key_map: Dict[str, str]) -> None:
-        """Maps internal fields to external schema requirements."""
-        for entry in self.data:
-            for old_key, new_key in key_map.items():
-                if old_key in entry:
-                    entry[new_key] = entry.pop(old_key)
+@retry_operation(max_attempts=3, delay=1)
+def fetch_data(url):
+    """Simulated network call that may fail."""
+    logger.info(f"Fetching data from {url}")
+    # Example implementation logic goes here
+    return {"status": "success"}
