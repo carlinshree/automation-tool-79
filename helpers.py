@@ -1,34 +1,39 @@
-import re
-from typing import Any, Optional
+import functools
+import time
+from typing import Callable, Any
 
-def validate_input_data(data: dict) -> bool:
-    """Ensures dictionary contains required fields and valid formats."""
-    required_keys = {'task_id', 'priority', 'payload'}
-    if not all(key in data for key in required_keys):
-        return False
-    
-    # Validate task_id pattern and priority range
-    if not re.match(r'^[a-zA-Z0-9_-]+$', str(data['task_id'])):
-        return False
-    
-    if not isinstance(data['priority'], int) or not (1 <= data['priority'] <= 5):
-        return False
-        
-    return True
+def memoize_with_ttl(ttl_seconds: int = 300):
+    """Cache function results with a time-to-live duration."""
+    def decorator(func: Callable):
+        cache = {}
 
-def process_main_loop(items: list[dict]) -> None:
-    """Main loop processing with input sanitization."""
-    for item in items:
-        if not isinstance(item, dict):
-            continue
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            key = (args, frozenset(kwargs.items()))
+            now = time.time()
+            if key in cache:
+                result, timestamp = cache[key]
+                if now - timestamp < ttl_seconds:
+                    return result
             
-        if validate_input_data(item):
-            print(f"Processing task: {item['task_id']}")
-        else:
-            print(f"Skipping invalid task: {item.get('task_id', 'unknown')}")
+            result = func(*args, **kwargs)
+            cache[key] = (result, now)
+            return result
+        return wrapper
+    return decorator
 
-def sanitize_string(value: Any) -> str:
-    """Converts input to clean string for log compatibility."""
-    if value is None:
-        return ""
-    return str(value).strip()[:255]
+def batch_process(items: list, batch_size: int = 100):
+    """Generator to yield chunks for memory-efficient iteration."""
+    for i in range(0, len(items), batch_size):
+        yield items[i:i + batch_size]
+
+def timing_decorator(func: Callable):
+    """Log execution time for performance monitoring."""
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        result = func(*args, **kwargs)
+        duration = time.perf_counter() - start
+        # In production, integrate with logger.info
+        return result
+    return wrapper
