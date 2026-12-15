@@ -1,39 +1,51 @@
-import json
-import logging
-from typing import Any, Optional
+import concurrent.futures
+import functools
+import time
+from typing import List, Any, Callable
 
-logger = logging.getLogger(__name__)
+class AutomationEngine:
+    """Core engine for executing automated tasks with performance optimizations."""
 
-def sanitize_data(data: Any) -> Any:
-    """Recursively ensures data is JSON serializable."""
-    if isinstance(data, dict):
-        return {str(k): sanitize_data(v) for k, v in data.items()}
-    if isinstance(data, list):
-        return [sanitize_data(i) for i in data]
-    if isinstance(data, (str, int, float, bool)):
-        return data
-    return str(data)
+    def __init__(self, max_workers: int = 4):
+        self.max_workers = max_workers
+        self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers)
 
-def safe_load_json(file_path: str) -> Optional[dict]:
-    """Safely reads and parses a JSON file."""
-    try:
-        with open(file_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError) as e:
-        logger.error(f"Failed to process {file_path}: {e}")
-        return None
+    @functools.lru_cache(maxsize=256)
+    def _fetch_heavy_resource(self, resource_id: str) -> str:
+        """Simulates a heavy resource lookup with LRU caching for performance."""
+        # Artificial delay to demonstrate optimization impact
+        time.sleep(0.05)
+        return f"processed_data_{resource_id}"
 
-def batch_process(items: list, chunk_size: int = 100):
-    """Generator for splitting large lists into chunks."""
-    for i in range(0, len(items), chunk_size):
-        yield items[i : i + chunk_size]
+    def process_batch(self, tasks: List[Callable], args_list: List[tuple]) -> List[Any]:
+        """Executes a batch of tasks in parallel using a thread pool."""
+        results = []
+        with self.executor as executor:
+            # Mapping tasks to the executor for concurrent execution
+            future_to_task = {executor.submit(task, *args): (task, args) for task, args in zip(tasks, args_list)}
+            
+            for future in concurrent.futures.as_completed(future_to_task):
+                try:
+                    results.append(future.result())
+                except Exception as exc:
+                    results.append(f"task_failed: {exc}")
+        
+        return results
 
-class DataHandler:
-    """Utility class for general automation data tasks."""
-    @staticmethod
-    def format_for_log(data: Any) -> str:
-        """Converts object to clean string for logging."""
-        try:
-            return json.dumps(sanitize_data(data), indent=2)
-        except Exception:
-            return str(data)
+    def get_optimized_resources(self, resource_ids: List[str]) -> List[str]:
+        """Retrieves multiple resources efficiently using memoization."""
+        return [self._fetch_heavy_resource(rid) for rid in resource_ids]
+
+    def shutdown(self):
+        """Releases resources held by the engine."""
+        self.executor.shutdown(wait=True)
+
+if __name__ == '__main__':
+    # Example usage showing optimized resource retrieval
+    engine = AutomationEngine()
+    ids = ['A', 'B', 'A', 'C', 'B', 'D']
+    start = time.time()
+    output = engine.get_optimized_resources(ids)
+    end = time.time()
+    print(f'Processed {len(output)} items in {end - start:.4f}s')
+    engine.shutdown()
