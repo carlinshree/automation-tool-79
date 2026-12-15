@@ -1,38 +1,35 @@
-from typing import Final, Dict, List
+import os
+import logging
 
-# Configuration settings for automation-tool-79
-DEFAULT_TIMEOUT: Final[int] = 30
-MAX_RETRIES: Final[int] = 3
+# Application-wide default configuration constants
+MAX_RETRIES = 3
+TIMEOUT_SECONDS = 30
+DEFAULT_ENCODING = 'utf-8'
 
-# Supported environment types
-ENV_PRODUCTION: Final[str] = "prod"
-ENV_DEVELOPMENT: Final[str] = "dev"
+# Path and environment configuration
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+LOG_LEVEL = logging.INFO
 
-# Error message mapping for logging
-ERROR_MESSAGES: Final[Dict[int, str]] = {
-    404: "Resource not found",
-    500: "Internal server error",
-    503: "Service unavailable"
-}
+# Error handling constants for edge cases
+VALID_STATUS_CODES = {200, 201, 204}
+MIN_PAYLOAD_SIZE = 1
+MAX_PAYLOAD_SIZE = 10 * 1024 * 1024  # 10MB limit
 
-# Supported file extensions for processing
-SUPPORTED_EXTENSIONS: Final[List[str]] = [".json", ".yaml", ".yml"]
+# Retry backoff multipliers
+BACKOFF_FACTOR = 2
 
-def get_timeout_settings() -> int:
-    """Retrieve the default timeout value for connections.
-
-    Returns:
-        int: Timeout in seconds.
+def get_environment_config(key: str, default: str = None) -> str:
     """
-    return DEFAULT_TIMEOUT
-
-def validate_environment(env: str) -> bool:
-    """Validate if the provided environment string is supported.
-
-    Args:
-        env: The environment name to validate.
-
-    Returns:
-        bool: True if environment is valid, False otherwise.
+    Retrieves environment configuration with fallback handling.
+    Ensures application robustness during missing configuration scenarios.
     """
-    return env in [ENV_PRODUCTION, ENV_DEVELOPMENT]
+    try:
+        return os.getenv(key, default) if os.getenv(key) else default
+    except Exception:
+        return default
+
+# System supported modes
+SUPPORTED_MODES = ['async', 'sync', 'batch']
+
+# Time formatting constants
+ISO_TIMESTAMP_FORMAT = '%Y-%m-%dT%H:%M:%SZ'
