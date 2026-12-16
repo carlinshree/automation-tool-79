@@ -1,34 +1,27 @@
-import time
-import functools
 import logging
 
-logger = logging.getLogger(__name__)
+def validate_input(data):
+    """Validate core payload structure and types."""
+    if not isinstance(data, dict):
+        raise ValueError("payload must be a dictionary")
+    if "id" not in data or not isinstance(data["id"], int):
+        raise ValueError("missing or invalid integer id")
+    return True
 
-def retry_operation(max_attempts=3, delay=2, backoff=2):
-    """Decorator for retrying network operations with exponential backoff."""
-    def decorator(func):
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            attempts = 0
-            current_delay = delay
-            while attempts < max_attempts:
-                try:
-                    return func(*args, **kwargs)
-                except (ConnectionError, TimeoutError) as e:
-                    attempts += 1
-                    if attempts >= max_attempts:
-                        logger.error(f"Final attempt failed for {func.__name__}")
-                        raise e
-                    
-                    logger.warning(f"Attempt {attempts} failed, retrying in {current_delay}s...")
-                    time.sleep(current_delay)
-                    current_delay *= backoff
-        return wrapper
-    return decorator
+def run_processing_loop(items):
+    """Execute main loop with input validation."""
+    logging.basicConfig(level=logging.INFO)
+    logger = logging.getLogger(__name__)
 
-@retry_operation(max_attempts=3, delay=1)
-def fetch_data(url):
-    """Simulated network call that may fail."""
-    logger.info(f"Fetching data from {url}")
-    # Example implementation logic goes here
-    return {"status": "success"}
+    for item in items:
+        try:
+            if validate_input(item):
+                logger.info(f"processing item {item['id']}")
+                # Actual business logic follows here
+        except (ValueError, TypeError) as e:
+            logger.error(f"validation failed: {e}")
+            continue
+
+if __name__ == "__main__":
+    sample_data = [{"id": 1}, {"id": "invalid"}, {"id": 2}]
+    run_processing_loop(sample_data)
