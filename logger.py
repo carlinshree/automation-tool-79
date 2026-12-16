@@ -1,35 +1,34 @@
 import logging
-import sys
-from pathlib import Path
+from logging.handlers import RotatingFileHandler
+import os
 
-def get_logger(name: str, log_file: str = 'app.log', level: int = logging.INFO) -> logging.Logger:
-    """Configures and returns a standard application logger."""
+def setup_logger(name: str, log_file: str = 'automation.log') -> logging.Logger:
+    """Initializes a rotating file logger for system tracking."""
     logger = logging.getLogger(name)
-    logger.setLevel(level)
+    logger.setLevel(logging.INFO)
 
     # Prevent duplicate handlers if logger is re-initialized
     if not logger.handlers:
+        # File rotation: 5MB per file, keep 3 backup files
+        handler = RotatingFileHandler(
+            log_file, 
+            maxBytes=5 * 1024 * 1024, 
+            backupCount=3
+        )
+        
         formatter = logging.Formatter(
             '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
         )
-
-        # Console output
-        console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setFormatter(formatter)
-        logger.addHandler(console_handler)
-
-        # File output
-        file_path = Path(log_file)
-        file_handler = logging.FileHandler(file_path)
-        file_handler.setFormatter(formatter)
-        logger.addHandler(file_handler)
+        handler.setFormatter(formatter)
+        
+        logger.addHandler(handler)
+        
+        # Add stream handler for console visibility
+        console = logging.StreamHandler()
+        console.setFormatter(formatter)
+        logger.addHandler(console)
 
     return logger
 
-def log_execution_time(logger: logging.Logger, func_name: str, duration: float):
-    """Utility for logging function execution performance metrics."""
-    logger.info(f"execution of {func_name} completed in {duration:.4f} seconds")
-
-def format_exception(e: Exception) -> str:
-    """Standardized formatting for caught application exceptions."""
-    return f"{type(e).__name__}: {str(e)}"
+# Global instance for project use
+logger = setup_logger('automation-tool-79')
