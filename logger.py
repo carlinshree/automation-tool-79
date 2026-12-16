@@ -1,34 +1,42 @@
 import logging
-from logging.handlers import RotatingFileHandler
-import os
+import sys
+from pathlib import Path
 
-def setup_logger(name: str, log_file: str = 'automation.log') -> logging.Logger:
-    """Initializes a rotating file logger for system tracking."""
-    logger = logging.getLogger(name)
-    logger.setLevel(logging.INFO)
-
-    # Prevent duplicate handlers if logger is re-initialized
+def get_logger(module_name: str):
+    """Returns a configured logger instance for the specified module."""
+    logger = logging.getLogger(module_name)
+    
     if not logger.handlers:
-        # File rotation: 5MB per file, keep 3 backup files
-        handler = RotatingFileHandler(
-            log_file, 
-            maxBytes=5 * 1024 * 1024, 
-            backupCount=3
+        # Set default logging level to INFO
+        logger.setLevel(logging.INFO)
+        
+        # Define a standard format for all log entries
+        log_format = logging.Formatter(
+            "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S"
         )
-        
-        formatter = logging.Formatter(
-            '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-        )
-        handler.setFormatter(formatter)
-        
-        logger.addHandler(handler)
-        
-        # Add stream handler for console visibility
-        console = logging.StreamHandler()
-        console.setFormatter(formatter)
-        logger.addHandler(console)
+
+        # Console handler for real-time monitoring via stdout
+        console_stream = logging.StreamHandler(sys.stdout)
+        console_stream.setFormatter(log_format)
+        logger.addHandler(console_stream)
+
+        # Persistent file logging for auditing and historical data
+        try:
+            log_path = Path("logs")
+            log_path.mkdir(exist_ok=True)
+            
+            file_output = logging.FileHandler(
+                log_path / "automation.log", 
+                encoding="utf-8"
+            )
+            file_output.setFormatter(log_format)
+            logger.addHandler(file_output)
+        except (OSError, PermissionError) as error:
+            # Graceful degradation if the filesystem is read-only
+            logger.warning(f"could not initialize file logging: {error}")
 
     return logger
 
-# Global instance for project use
-logger = setup_logger('automation-tool-79')
+# Primary logger instance for the main application entry point
+logger = get_logger("automation-tool-79")
