@@ -1,40 +1,37 @@
 import re
-from typing import Any, Optional
+from typing import Any, Dict, List, Optional
 
-def validate_input(data: Any) -> bool:
-    """verify payload format and contents before processing"""
-    if not isinstance(data, dict):
+
+def validate_string(value: Any, min_length: int = 1, max_length: Optional[int] = None) -> bool:
+    """Validate that a value is a string within specified length bounds."""
+    if not isinstance(value, str):
         return False
-
-    required_keys = ['task_id', 'payload']
-    if not all(key in data for key in required_keys):
+    if len(value) < min_length:
         return False
-
-    # ensure task_id is a valid alphanumeric string
-    if not re.match(r'^[a-zA-Z0-9_-]+$', str(data['task_id'])):
+    if max_length is not None and len(value) > max_length:
         return False
-
     return True
 
-def sanitize_payload(payload: Any) -> Optional[str]:
-    """strip control characters from the payload string"""
-    if not isinstance(payload, str):
-        return None
-    
-    # remove non-printable characters
-    return re.sub(r'[^\x20-\x7E]', '', payload)
 
-class ProcessingError(Exception):
-    """custom exception for validation failures"""
-    pass
+def validate_email(email: str) -> bool:
+    """Validate email address format using a standard regex pattern."""
+    if not isinstance(email, str):
+        return False
+    pattern = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
+    return bool(re.match(pattern, email))
 
-def process_with_validation(data: dict) -> None:
-    """execution bridge for the main processing loop"""
-    if not validate_input(data):
-        raise ProcessingError("invalid input format received")
-    
-    sanitized = sanitize_payload(data['payload'])
-    if sanitized is None:
-        raise ProcessingError("payload content sanitization failed")
-        
-    data['payload'] = sanitized
+
+def validate_dict_keys(data: Dict[str, Any], required_keys: List[str]) -> bool:
+    """Ensure all required keys are present in the provided dictionary."""
+    if not isinstance(data, dict):
+        return False
+    return all(key in data for key in required_keys)
+
+
+def sanitize_input(value: str) -> str:
+    """Remove leading/trailing whitespace and dangerous HTML characters."""
+    if not isinstance(value, str):
+        return ""
+    cleaned = value.strip()
+    cleaned = cleaned.replace("<", "&lt;").replace(">", "&gt;")
+    return cleaned
