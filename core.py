@@ -1,51 +1,44 @@
-import concurrent.futures
-import functools
-import time
-from typing import List, Any, Callable
+import os
+import shutil
+from pathlib import Path
+from typing import List, Optional
 
-class AutomationEngine:
-    """Core engine for executing automated tasks with performance optimizations."""
 
-    def __init__(self, max_workers: int = 4):
-        self.max_workers = max_workers
-        self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers)
+class AutomationCore:
+    """Core automation handler for file and directory management."""
 
-    @functools.lru_cache(maxsize=256)
-    def _fetch_heavy_resource(self, resource_id: str) -> str:
-        """Simulates a heavy resource lookup with LRU caching for performance."""
-        # Artificial delay to demonstrate optimization impact
-        time.sleep(0.05)
-        return f"processed_data_{resource_id}"
+    def __init__(self, base_directory: str) -> None:
+        self.base_path = Path(base_directory).resolve()
+        if not self.base_path.exists():
+            self.base_path.mkdir(parents=True, exist_ok=True)
 
-    def process_batch(self, tasks: List[Callable], args_list: List[tuple]) -> List[Any]:
-        """Executes a batch of tasks in parallel using a thread pool."""
-        results = []
-        with self.executor as executor:
-            # Mapping tasks to the executor for concurrent execution
-            future_to_task = {executor.submit(task, *args): (task, args) for task, args in zip(tasks, args_list)}
-            
-            for future in concurrent.futures.as_completed(future_to_task):
-                try:
-                    results.append(future.result())
-                except Exception as exc:
-                    results.append(f"task_failed: {exc}")
-        
-        return results
+    def get_target_files(self, extension: Optional[str] = None) -> List[Path]:
+        """Retrieve a list of files within the base directory."""
+        if extension:
+            return list(self.base_path.glob(f"*.{extension.lstrip('.')}"))
+        return [p for p in self.base_path.iterdir() if p.is_file()]
 
-    def get_optimized_resources(self, resource_ids: List[str]) -> List[str]:
-        """Retrieves multiple resources efficiently using memoization."""
-        return [self._fetch_heavy_resource(rid) for rid in resource_ids]
+     def archive_old_files(self, target_ext: str, archive_folder: str = "archive") -> int:
+        """Move files with a specific extension into an archive subfolder."""
+        archive_path = self.base_path / archive_folder
+        archive_path.mkdir(exist_ok=True)
 
-    def shutdown(self):
-        """Releases resources held by the engine."""
-        self.executor.shutdown(wait=True)
+        moved_count = 0
+        files = self.get_target_files(target_ext)
 
-if __name__ == '__main__':
-    # Example usage showing optimized resource retrieval
-    engine = AutomationEngine()
-    ids = ['A', 'B', 'A', 'C', 'B', 'D']
-    start = time.time()
-    output = engine.get_optimized_resources(ids)
-    end = time.time()
-    print(f'Processed {len(output)} items in {end - start:.4f}s')
-    engine.shutdown()
+        for file_path in files:
+            destination = archive_path / file_path.name
+            shutil.move(str(file_path), str(destination))
+            moved_count += 1
+
+        return moved_count
+
+    def purge_empty_directories(self) -> List[str]:
+        """Remove empty subdirectories and return their paths."""
+        removed_dirs = []
+        for current_path, dirs, files in os.walk(self.base_path, topdown=False):
+            path_obj = Path(current_path)
+            if path_obj != self.base_path and not any(path_obj.iterdir()):
+                path_obj.rmdir()
+                removed_dirs.append(str(path_obj))
+        return removed_dirs
