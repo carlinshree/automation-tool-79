@@ -1,42 +1,38 @@
 import logging
-import sys
-from pathlib import Path
+from logging.handlers import RotatingFileHandler
+import os
 
-def get_logger(module_name: str):
-    """Returns a configured logger instance for the specified module."""
-    logger = logging.getLogger(module_name)
+
+def setup_logger(name: str = "automation_tool", log_file: str = "app.log", level: int = logging.INFO) -> logging.Logger:
+    """Configure and return a logger with rotating file handler."""
+    logger = logging.getLogger(name)
+    logger.setLevel(level)
     
-    if not logger.handlers:
-        # Set default logging level to INFO
-        logger.setLevel(logging.INFO)
+    if logger.handlers:
+        return logger
         
-        # Define a standard format for all log entries
-        log_format = logging.Formatter(
-            "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S"
-        )
-
-        # Console handler for real-time monitoring via stdout
-        console_stream = logging.StreamHandler(sys.stdout)
-        console_stream.setFormatter(log_format)
-        logger.addHandler(console_stream)
-
-        # Persistent file logging for auditing and historical data
-        try:
-            log_path = Path("logs")
-            log_path.mkdir(exist_ok=True)
-            
-            file_output = logging.FileHandler(
-                log_path / "automation.log", 
-                encoding="utf-8"
-            )
-            file_output.setFormatter(log_format)
-            logger.addHandler(file_output)
-        except (OSError, PermissionError) as error:
-            # Graceful degradation if the filesystem is read-only
-            logger.warning(f"could not initialize file logging: {error}")
-
+    formatter = logging.Formatter(
+        fmt="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S"
+    )
+    
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+    
+    log_dir = os.path.dirname(log_file)
+    if log_dir and not os.path.exists(log_dir):
+        os.makedirs(log_dir, exist_ok=True)
+        
+    file_handler = RotatingFileHandler(
+        log_file, 
+        maxBytes=5 * 1024 * 1024,
+        backupCount=3
+    )
+    file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+    
     return logger
 
-# Primary logger instance for the main application entry point
-logger = get_logger("automation-tool-79")
+
+logger = setup_logger()
