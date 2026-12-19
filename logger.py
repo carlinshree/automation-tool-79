@@ -1,38 +1,32 @@
 import logging
-from logging.handlers import RotatingFileHandler
+import sys
 import os
+from typing import Optional
 
-
-def setup_logger(name: str = "automation_tool", log_file: str = "app.log", level: int = logging.INFO) -> logging.Logger:
-    """Configure and return a logger with rotating file handler."""
+def setup_logger(name: str, log_file: Optional[str] = None) -> logging.Logger:
+    """Configures a standardized logger with robust error handling."""
     logger = logging.getLogger(name)
-    logger.setLevel(level)
-    
-    if logger.handlers:
-        return logger
+    logger.setLevel(logging.INFO)
+
+    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+
+    try:
+        console_handler = logging.StreamHandler(sys.stdout)
+        console_handler.setFormatter(formatter)
+        logger.addHandler(console_handler)
+
+        if log_file:
+            # Handle directory edge case if log path is invalid
+            log_dir = os.path.dirname(log_file)
+            if log_dir and not os.path.exists(log_dir):
+                os.makedirs(log_dir, exist_ok=True)
+            
+            file_handler = logging.FileHandler(log_file)
+            file_handler.setFormatter(formatter)
+            logger.addHandler(file_handler)
+
+    except (IOError, OSError) as e:
+        # Fallback to standard error if logging fails
+        print(f"Critical: Failed to initialize logger for {log_file}: {e}", file=sys.stderr)
         
-    formatter = logging.Formatter(
-        fmt="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S"
-    )
-    
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(formatter)
-    logger.addHandler(console_handler)
-    
-    log_dir = os.path.dirname(log_file)
-    if log_dir and not os.path.exists(log_dir):
-        os.makedirs(log_dir, exist_ok=True)
-        
-    file_handler = RotatingFileHandler(
-        log_file, 
-        maxBytes=5 * 1024 * 1024,
-        backupCount=3
-    )
-    file_handler.setFormatter(formatter)
-    logger.addHandler(file_handler)
-    
     return logger
-
-
-logger = setup_logger()
