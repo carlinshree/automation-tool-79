@@ -1,32 +1,33 @@
 import logging
-import sys
+from logging.handlers import RotatingFileHandler
 import os
-from typing import Optional
 
-def setup_logger(name: str, log_file: Optional[str] = None) -> logging.Logger:
-    """Configures a standardized logger with robust error handling."""
+def setup_logger(name: str, log_file: str = 'automation.log') -> logging.Logger:
+    """Initializes a rotating file logger for the application."""
     logger = logging.getLogger(name)
     logger.setLevel(logging.INFO)
 
-    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+    # Ensure logs directory exists
+    log_dir = os.path.dirname(log_file)
+    if log_dir and not os.path.exists(log_dir):
+        os.makedirs(log_dir)
 
-    try:
-        console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setFormatter(formatter)
-        logger.addHandler(console_handler)
+    # Setup rotation: 5MB per file, keep 3 backups
+    handler = RotatingFileHandler(
+        log_file, 
+        maxBytes=5 * 1024 * 1024, 
+        backupCount=3
+    )
 
-        if log_file:
-            # Handle directory edge case if log path is invalid
-            log_dir = os.path.dirname(log_file)
-            if log_dir and not os.path.exists(log_dir):
-                os.makedirs(log_dir, exist_ok=True)
-            
-            file_handler = logging.FileHandler(log_file)
-            file_handler.setFormatter(formatter)
-            logger.addHandler(file_handler)
+    formatter = logging.Formatter(
+        '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
+    handler.setFormatter(formatter)
 
-    except (IOError, OSError) as e:
-        # Fallback to standard error if logging fails
-        print(f"Critical: Failed to initialize logger for {log_file}: {e}", file=sys.stderr)
-        
+    if not logger.handlers:
+        logger.addHandler(handler)
+
     return logger
+
+# Global application logger instance
+app_logger = setup_logger('automation-tool-79')
