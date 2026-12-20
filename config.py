@@ -1,41 +1,32 @@
+import json
 import os
 from typing import Any, Dict
 
 DEFAULT_CONFIG: Dict[str, Any] = {
-    "app_name": "automation-tool-79",
-    "timeout": 30,
-    "retries": 3,
     "log_level": "INFO",
-    "output_dir": "./output",
+    "max_retries": 3,
+    "timeout_seconds": 30,
+    "output_dir": "./output"
 }
 
-def load_configuration(custom_config: Dict[str, Any] = None) -> Dict[str, Any]:
-    """Load configuration by merging defaults with environment variables and custom overrides."""
+def load_configuration(config_path: str = "config.json") -> Dict[str, Any]:
+    """Load configuration from file, falling back to defaults if not found."""
     config = DEFAULT_CONFIG.copy()
     
-    for key in config:
-        env_key = f"{config['app_name']}_{key}".upper()
-        if env_key in os.environ:
-            val = os.environ[env_key]
-            if isinstance(config[key], int):
-                val = int(val)
-            config[key] = val
-            
-    if custom_config:
-        config.update(custom_config)
+    if not os.path.exists(config_path):
+        return config
+        
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            user_config = json.load(f)
+            if isinstance(user_config, dict):
+                config.update(user_config)
+    except (json.JSONDecodeError, IOError) as e:
+        print(f"Warning: Failed to load config from {config_path}: {e}")
         
     return config
 
-class ConfigManager:
-    """Manages application configuration lifecycle."""
-    def __init__(self, initial_config: Dict[str, Any] = None):
-        self._config = load_configuration(initial_config)
-        
-    def get(self, key: str, default: Any = None) -> Any:
-        return self._config.get(key, default)
-        
-    def set(self, key: str, value: Any) -> None:
-        self._config[key] = value
-        
-    def all(self) -> Dict[str, Any]:
-        return self._config.copy()
+def get_config_value(key: str, config_path: str = "config.json") -> Any:
+    """Retrieve a single configuration value by key."""
+    config = load_configuration(config_path)
+    return config.get(key, DEFAULT_CONFIG.get(key))
