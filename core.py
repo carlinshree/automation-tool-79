@@ -1,44 +1,40 @@
-import os
-import shutil
-from pathlib import Path
-from typing import List, Optional
+import time
+from functools import lru_cache
 
+from typing import List, Any, Generator
 
 class AutomationCore:
-    """Core automation handler for file and directory management."""
+    """Main execution core for automation tasks with performance optimizations."""
 
-    def __init__(self, base_directory: str) -> None:
-        self.base_path = Path(base_directory).resolve()
-        if not self.base_path.exists():
-            self.base_path.mkdir(parents=True, exist_ok=True)
+    def __init__(self):
+        self.task_registry = {}
 
-    def get_target_files(self, extension: Optional[str] = None) -> List[Path]:
-        """Retrieve a list of files within the base directory."""
-        if extension:
-            return list(self.base_path.glob(f"*.{extension.lstrip('.')}"))
-        return [p for p in self.base_path.iterdir() if p.is_file()]
+    @lru_cache(maxsize=256)
+    def fetch_resource_metadata(self, resource_id: str) -> dict:
+        """Fetches resource metadata with memoization to reduce overhead."""
+        # Simulate a database or API call that would be slow without cache
+        return {"id": resource_id, "status": "active", "timestamp": time.time()}
 
-     def archive_old_files(self, target_ext: str, archive_folder: str = "archive") -> int:
-        """Move files with a specific extension into an archive subfolder."""
-        archive_path = self.base_path / archive_folder
-        archive_path.mkdir(exist_ok=True)
+    def stream_processed_data(self, dataset: List[Any]) -> Generator[Any, None, None]:
+        """Uses generator patterns to process large datasets without memory spikes."""
+        for entry in dataset:
+            if self._validate_item(entry):
+                yield self._transform_data(entry)
 
-        moved_count = 0
-        files = self.get_target_files(target_ext)
+    def _validate_item(self, item: Any) -> bool:
+        """Basic validation check for data integrity."""
+        return item is not None and len(str(item)) > 0
 
-        for file_path in files:
-            destination = archive_path / file_path.name
-            shutil.move(str(file_path), str(destination))
-            moved_count += 1
+    def _transform_data(self, data: Any) -> str:
+        """Internal transformation logic for item processing."""
+        return str(data).strip().lower().replace(" ", "_")
 
-        return moved_count
+    def execute_batch_transformation(self, raw_items: List[Any]) -> List[str]:
+        """Optimized batch execution using list comprehensions and local lookups."""
+        # Local reference for faster attribute lookup inside the loop
+        transform = self._transform_data
+        return [transform(item) for item in raw_items if item is not None]
 
-    def purge_empty_directories(self) -> List[str]:
-        """Remove empty subdirectories and return their paths."""
-        removed_dirs = []
-        for current_path, dirs, files in os.walk(self.base_path, topdown=False):
-            path_obj = Path(current_path)
-            if path_obj != self.base_path and not any(path_obj.iterdir()):
-                path_obj.rmdir()
-                removed_dirs.append(str(path_obj))
-        return removed_dirs
+def initialize_engine() -> AutomationCore:
+    """Provides a configured instance of the AutomationCore logic."""
+    return AutomationCore()
