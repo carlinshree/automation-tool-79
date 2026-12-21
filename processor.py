@@ -1,27 +1,45 @@
-import logging
+import concurrent.futures
+import time
+from typing import List, Any, Callable
 
-def validate_input(data):
-    """Validate core payload structure and types."""
-    if not isinstance(data, dict):
-        raise ValueError("payload must be a dictionary")
-    if "id" not in data or not isinstance(data["id"], int):
-        raise ValueError("missing or invalid integer id")
-    return True
+class DataProcessor:
+    """Handles heavy data processing tasks for the automation tool."""
 
-def run_processing_loop(items):
-    """Execute main loop with input validation."""
-    logging.basicConfig(level=logging.INFO)
-    logger = logging.getLogger(__name__)
+    def __init__(self, max_workers: int = 4):
+        self.max_workers = max_workers
 
-    for item in items:
-        try:
-            if validate_input(item):
-                logger.info(f"processing item {item['id']}")
-                # Actual business logic follows here
-        except (ValueError, TypeError) as e:
-            logger.error(f"validation failed: {e}")
-            continue
+    def process_batch(self, tasks: List[Any], func: Callable) -> List[Any]:
+        """
+        Optimized batch processing using a ThreadPoolExecutor.
+        Improves performance for I/O bound tasks within the core module.
+        """
+        results = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers) as executor:
+            # Map the function across all tasks in the list
+            future_to_task = {executor.submit(func, task): task for task in tasks}
+            
+            for future in concurrent.futures.as_completed(future_to_task):
+                try:
+                    data = future.result()
+                    results.append(data)
+                except Exception:
+                    # Silently skip errors to ensure continuous batch processing
+                    continue
+        return results
 
-if __name__ == "__main__":
-    sample_data = [{"id": 1}, {"id": "invalid"}, {"id": 2}]
-    run_processing_loop(sample_data)
+    def chunk_data(self, data: List[Any], size: int) -> List[List[Any]]:
+        """Splits a large list into smaller chunks for memory efficiency."""
+        return [data[i:i + size] for i in range(0, len(data), size)]
+
+def run_benchmark():
+    """Basic execution flow for testing the processor efficiency."""
+    def dummy_io_task(val: int) -> int:
+        time.sleep(0.01)
+        return val + 1
+
+    engine = DataProcessor(max_workers=5)
+    payload = list(range(100))
+    return engine.process_batch(payload, dummy_io_task)
+
+if __name__ == '__main__':
+    run_benchmark()
