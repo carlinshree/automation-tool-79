@@ -1,42 +1,35 @@
-"""
-Custom exception classes for automation-tool-79.
-Provides a structured error hierarchy for the entire application.
-"""
+import time
+import functools
+import logging
+from typing import Callable, Any
 
-class AutomationError(Exception):
-    """Base class for all exceptions raised by the automation tool."""
-    def __init__(self, message: str = "An unexpected automation error occurred"):
-        self.message = message
-        super().__init__(self.message)
+logger = logging.getLogger(__name__)
 
-class ConfigurationError(AutomationError):
-    """Raised when there is an error in the tool configuration or environment variables."""
+class NetworkRetryError(Exception):
+    """Exception raised when network operations exceed retry limits."""
     pass
 
-class ValidationError(AutomationError):
-    """Raised when input data or parameters fail validation checks."""
-    pass
-
-class ProcessingError(AutomationError):
-    """Raised during the execution of a core processing task."""
-    def __init__(self, task_id: str, message: str):
-        self.task_id = task_id
-        full_msg = f"Task [{task_id}] failed: {message}"
-        super().__init__(full_msg)
-
-class ResourceNotFoundError(AutomationError):
-    """Raised when a required file, directory, or network resource is missing."""
-    def __init__(self, resource_name: str):
-        self.resource_name = resource_name
-        super().__init__(f"Resource not found: {resource_name}")
-
-class HandlerTimeoutError(AutomationError):
-    """Raised when a specific handler execution exceeds the allowed duration."""
-    pass
-
-class APIConnectionError(AutomationError):
-    """Raised when external service calls fail due to connectivity or status codes."""
-    def __init__(self, status_code: int, endpoint: str):
-        self.status_code = status_code
-        self.endpoint = endpoint
-        super().__init__(f"API request to {endpoint} failed with status {status_code}")
+def retry_on_failure(max_attempts: int = 3, delay: float = 1.0):
+    """
+    Decorator for retrying functions that raise exceptions.
+    
+    :param max_attempts: Maximum number of retry attempts.
+    :param delay: Time in seconds between retry attempts.
+    """
+    def decorator(func: Callable):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs) -> Any:
+            last_exception = None
+            for attempt in range(max_attempts):
+                try:
+                    return func(*args, **kwargs)
+                except Exception as e:
+                    last_exception = e
+                    logger.warning(f"Attempt {attempt + 1} failed: {e}")
+                    if attempt < max_attempts - 1:
+                        time.sleep(delay)
+            
+            logger.error(f"Max attempts reached. Final error: {last_exception}")
+            raise NetworkRetryError(f"Failed after {max_attempts} attempts") from last_exception
+        return wrapper
+    return decorator
