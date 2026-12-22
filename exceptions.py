@@ -1,35 +1,32 @@
-import time
-import functools
-import logging
-from typing import Callable, Any
-
-logger = logging.getLogger(__name__)
-
-class NetworkRetryError(Exception):
-    """Exception raised when network operations exceed retry limits."""
+class AutomationError(Exception):
+    """Base exception for all automation-tool-79 errors."""
     pass
 
-def retry_on_failure(max_attempts: int = 3, delay: float = 1.0):
-    """
-    Decorator for retrying functions that raise exceptions.
-    
-    :param max_attempts: Maximum number of retry attempts.
-    :param delay: Time in seconds between retry attempts.
-    """
-    def decorator(func: Callable):
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs) -> Any:
-            last_exception = None
-            for attempt in range(max_attempts):
-                try:
-                    return func(*args, **kwargs)
-                except Exception as e:
-                    last_exception = e
-                    logger.warning(f"Attempt {attempt + 1} failed: {e}")
-                    if attempt < max_attempts - 1:
-                        time.sleep(delay)
-            
-            logger.error(f"Max attempts reached. Final error: {last_exception}")
-            raise NetworkRetryError(f"Failed after {max_attempts} attempts") from last_exception
-        return wrapper
-    return decorator
+
+class ConfigurationError(AutomationError):
+    """Raised when configuration is invalid or missing."""
+    def __init__(self, key: str, message: str = "Invalid configuration"):
+        self.key = key
+        self.message = f"{message}: '{key}'"
+        super().__init__(self.message)
+
+
+class ValidationError(AutomationError):
+    """Raised when data validation fails."""
+    def __init__(self, field: str, reason: str):
+        self.field = field
+        self.reason = reason
+        super().__init__(f"Validation failed for '{field}': {reason}")
+
+
+class ExecutionError(AutomationError):
+    """Raised when a core operation fails during execution."""
+    def __init__(self, task_name: str, details: str):
+        self.task_name = task_name
+        self.details = details
+        super().__init__(f"Task '{task_name}' failed: {details}")
+
+
+class RetryableOperationError(ExecutionError):
+    """Raised when an operation fails but can be safely retried."""
+    pass
