@@ -1,40 +1,35 @@
+import functools
 import time
-from functools import lru_cache
+import logging
+from typing import Callable, Any
 
-from typing import List, Any, Generator
+# Configure logger for core operations
+logger = logging.getLogger('automation-tool-79.core')
 
-class AutomationCore:
-    """Main execution core for automation tasks with performance optimizations."""
+CACHE_SIZE = 128
 
-    def __init__(self):
-        self.task_registry = {}
+def memoize_performance(func: Callable) -> Callable:
+    """Decorator to cache results of expensive computations."""
+    @functools.lru_cache(maxsize=CACHE_SIZE)
+    @functools.wraps(func)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        return func(*args, **kwargs)
+    return wrapper
 
-    @lru_cache(maxsize=256)
-    def fetch_resource_metadata(self, resource_id: str) -> dict:
-        """Fetches resource metadata with memoization to reduce overhead."""
-        # Simulate a database or API call that would be slow without cache
-        return {"id": resource_id, "status": "active", "timestamp": time.time()}
+@memoize_performance
+def process_data_heavy(data_input: int) -> int:
+    """Simulate high-latency processing task."""
+    time.sleep(0.5)
+    return data_input * 2
 
-    def stream_processed_data(self, dataset: List[Any]) -> Generator[Any, None, None]:
-        """Uses generator patterns to process large datasets without memory spikes."""
-        for entry in dataset:
-            if self._validate_item(entry):
-                yield self._transform_data(entry)
+class DataProcessor:
+    def __init__(self, batch_size: int = 10):
+        self.batch_size = batch_size
 
-    def _validate_item(self, item: Any) -> bool:
-        """Basic validation check for data integrity."""
-        return item is not None and len(str(item)) > 0
-
-    def _transform_data(self, data: Any) -> str:
-        """Internal transformation logic for item processing."""
-        return str(data).strip().lower().replace(" ", "_")
-
-    def execute_batch_transformation(self, raw_items: List[Any]) -> List[str]:
-        """Optimized batch execution using list comprehensions and local lookups."""
-        # Local reference for faster attribute lookup inside the loop
-        transform = self._transform_data
-        return [transform(item) for item in raw_items if item is not None]
-
-def initialize_engine() -> AutomationCore:
-    """Provides a configured instance of the AutomationCore logic."""
-    return AutomationCore()
+    def run_batch(self, inputs: list[int]) -> list[int]:
+        """Process batches with cached lookups to improve speed."""
+        results = []
+        for item in inputs:
+            results.append(process_data_heavy(item))
+        logger.info(f'processed batch of {len(inputs)} items')
+        return results
