@@ -1,35 +1,43 @@
-import time
-import functools
-import logging
+import json
+import os
+from typing import Any, Dict, List, Optional
 
-# Configure basic logger for automation-tool-79
-logger = logging.getLogger(__name__)
-
-def retry_on_failure(max_retries=3, delay=1.0, backoff=2.0):
-    """
-    Decorator to retry network-bound operations with exponential backoff.
+def load_json_file(file_path: str) -> Optional[Dict[str, Any]]:
+    """Load and parse a JSON file safely."""
+    if not os.path.exists(file_path):
+        return None
     
-    Args:
-        max_retries: Maximum number of attempts before raising exception.
-        delay: Initial sleep duration in seconds.
-        backoff: Multiplier for delay after each failed attempt.
-    """
-    def decorator(func):
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            current_delay = delay
-            last_exception = None
+    try:
+        with open(file_path, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (json.JSONDecodeError, IOError):
+        return None
+
+def save_json_file(file_path: str, data: Dict[str, Any]) -> bool:
+    """Serialize data and write to a JSON file."""
+    try:
+        with open(file_path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=4)
+        return True
+    except (TypeError, IOError):
+        return False
+
+def flatten_dict(nested_dict: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
+    """Flatten a nested dictionary structure using a separator."""
+    items: List[tuple] = []
+    
+    for k, v in nested_dict.items():
+        new_key = f"{parent_key}{sep}{k}" if parent_key else k
+        if isinstance(v, dict):
+            items.extend(flatten_dict(v, new_key, sep=sep).items())
+        else:
+            items.append((new_key, v))
             
-            for attempt in range(max_retries):
-                try:
-                    return func(*args, **kwargs)
-                except (ConnectionError, TimeoutError) as e:
-                    last_exception = e
-                    logger.warning(f"Attempt {attempt + 1} failed: {e}. Retrying in {current_delay}s...")
-                    time.sleep(current_delay)
-                    current_delay *= backoff
-            
-            logger.error(f"Max retries reached. Final exception: {last_exception}")
-            raise last_exception
-        return wrapper
-    return decorator
+    return dict(items)
+
+def chunk_list(data_list: List[Any], chunk_size: int) -> List[List[Any]]:
+    """Split a list into smaller chunks of specified size."""
+    if chunk_size <= 0:
+        raise ValueError("Chunk size must be greater than zero.")
+    
+    return [data_list[i:i + chunk_size] for i in range(0, len(data_list), chunk_size)]
