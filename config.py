@@ -1,32 +1,36 @@
-import json
 import os
+import logging
 from typing import Any, Dict
 
-DEFAULT_CONFIG: Dict[str, Any] = {
-    "log_level": "INFO",
-    "max_retries": 3,
-    "timeout_seconds": 30,
-    "output_dir": "./output",
-    "dry_run": False
-}
+logger = logging.getLogger(__name__)
 
-def load_configuration(config_path: str = "config.json") -> Dict[str, Any]:
-    """Load configuration from file, falling back to default values."""
-    config = DEFAULT_CONFIG.copy()
-    
-    if not os.path.exists(config_path):
-        return config
-        
+def load_config_value(key: str, default: Any = None) -> Any:
+    """Retrieves environment configuration with safety checks."""
     try:
-        with open(config_path, "r", encoding="utf-8") as file:
-            user_config = json.load(file)
-            if isinstance(user_config, dict):
-                config.update(user_config)
-    except (json.JSONDecodeError, IOError) as e:
-        print(f"Warning: Failed to load {config_path} ({e}), using defaults.")
-        
-    return config
+        value = os.getenv(key)
+        if value is None:
+            if default is not None:
+                return default
+            raise KeyError(f"Missing required environment variable: {key}")
+        return value
+    except KeyError as e:
+        logger.error(f"Configuration failure: {e}")
+        raise
+    except Exception as e:
+        logger.critical(f"Unexpected error accessing config {key}: {e}")
+        return default
 
-if __name__ == "__main__":
-    active_config = load_configuration()
-    print(f"Active configuration: {active_config}")
+def validate_path(path: str) -> str:
+    """Ensures path exists and is accessible."""
+    try:
+        if not path or not isinstance(path, str):
+            raise ValueError("Invalid path format")
+        
+        if not os.path.exists(path):
+            os.makedirs(path, exist_ok=True)
+            logger.info(f"Created missing directory: {path}")
+            
+        return os.path.abspath(path)
+    except (OSError, PermissionError) as e:
+        logger.error(f"Filesystem error at {path}: {e}")
+        raise RuntimeError(f"Cannot access path: {path}") from e
