@@ -1,41 +1,38 @@
 import json
-from typing import Any, Dict, List, Union
+import os
+from typing import Any, Dict, Optional
 
-class DataProcessor:
-    """Handles basic transformation and cleaning of structured data."""
+def load_json_file(filepath: str) -> Dict[str, Any]:
+    """Reads and parses a JSON file from disk."""
+    if not os.path.exists(filepath):
+        return {}
+    with open(filepath, 'r', encoding='utf-8') as f:
+        return json.load(f)
 
-    @staticmethod
-    def flatten_dict(data: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
-        """Recursively flattens a nested dictionary structure into a single level."""
-        items = []
-        for k, v in data.items():
-            new_key = f"{parent_key}{sep}{k}" if parent_key else k
-            if isinstance(v, dict):
-                items.extend(DataProcessor.flatten_dict(v, new_key, sep=sep).items())
-            elif isinstance(v, list):
-                for i, element in enumerate(v):
-                    list_key = f"{new_key}{sep}{i}"
-                    if isinstance(element, dict):
-                        items.extend(DataProcessor.flatten_dict(element, list_key, sep=sep).items())
-                    else:
-                        items.append((list_key, element))
-            else:
-                items.append((new_key, v))
-        return dict(items)
+def save_json_file(filepath: str, data: Dict[str, Any]) -> None:
+    """Writes data to a JSON file with standard formatting."""
+    with open(filepath, 'w', encoding='utf-8') as f:
+        json.dump(data, f, indent=4, sort_keys=True)
 
-    @staticmethod
-    def clean_nested_nulls(data: Union[Dict, List]) -> Union[Dict, List]:
-        """Removes None values from nested dictionaries and lists."""
-        if isinstance(data, dict):
-            return {k: DataProcessor.clean_nested_nulls(v) for k, v in data.items() if v is not None}
-        elif isinstance(data, list):
-            return [DataProcessor.clean_nested_nulls(v) for v in data if v is not None]
-        return data
+def safe_get(data: Dict[str, Any], keys: str, default: Any = None) -> Any:
+    """Retrieves nested dictionary value using dot-notation string."""
+    current = data
+    try:
+        for key in keys.split('.'):
+            current = current[key]
+        return current
+    except (KeyError, TypeError):
+        return default
 
-    @staticmethod
-    def safe_json_dump(data: Any, indent: int = 4) -> str:
-        """Converts object to JSON string while handling non-serializable objects."""
-        try:
-            return json.dumps(data, indent=indent, default=str)
-        except (TypeError, ValueError) as e:
-            return f"Serialization error: {str(e)}"
+def ensure_directory(path: str) -> None:
+    """Creates target directory if it does not exist."""
+    if not os.path.exists(path):
+        os.makedirs(path)
+
+def format_byte_size(size_bytes: int) -> str:
+    """Converts raw bytes to human readable string format."""
+    for unit in ['B', 'KB', 'MB', 'GB']:
+        if size_bytes < 1024:
+            return f"{size_bytes:.2f} {unit}"
+        size_bytes /= 1024
+    return f"{size_bytes:.2f} TB"
