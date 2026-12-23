@@ -1,45 +1,41 @@
-import concurrent.futures
-import time
-from typing import List, Any, Callable
+import json
+from typing import Any, Dict, List, Union
 
 class DataProcessor:
-    """Handles heavy data processing tasks for the automation tool."""
+    """Handles basic transformation and cleaning of structured data."""
 
-    def __init__(self, max_workers: int = 4):
-        self.max_workers = max_workers
+    @staticmethod
+    def flatten_dict(data: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
+        """Recursively flattens a nested dictionary structure into a single level."""
+        items = []
+        for k, v in data.items():
+            new_key = f"{parent_key}{sep}{k}" if parent_key else k
+            if isinstance(v, dict):
+                items.extend(DataProcessor.flatten_dict(v, new_key, sep=sep).items())
+            elif isinstance(v, list):
+                for i, element in enumerate(v):
+                    list_key = f"{new_key}{sep}{i}"
+                    if isinstance(element, dict):
+                        items.extend(DataProcessor.flatten_dict(element, list_key, sep=sep).items())
+                    else:
+                        items.append((list_key, element))
+            else:
+                items.append((new_key, v))
+        return dict(items)
 
-    def process_batch(self, tasks: List[Any], func: Callable) -> List[Any]:
-        """
-        Optimized batch processing using a ThreadPoolExecutor.
-        Improves performance for I/O bound tasks within the core module.
-        """
-        results = []
-        with concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers) as executor:
-            # Map the function across all tasks in the list
-            future_to_task = {executor.submit(func, task): task for task in tasks}
-            
-            for future in concurrent.futures.as_completed(future_to_task):
-                try:
-                    data = future.result()
-                    results.append(data)
-                except Exception:
-                    # Silently skip errors to ensure continuous batch processing
-                    continue
-        return results
+    @staticmethod
+    def clean_nested_nulls(data: Union[Dict, List]) -> Union[Dict, List]:
+        """Removes None values from nested dictionaries and lists."""
+        if isinstance(data, dict):
+            return {k: DataProcessor.clean_nested_nulls(v) for k, v in data.items() if v is not None}
+        elif isinstance(data, list):
+            return [DataProcessor.clean_nested_nulls(v) for v in data if v is not None]
+        return data
 
-    def chunk_data(self, data: List[Any], size: int) -> List[List[Any]]:
-        """Splits a large list into smaller chunks for memory efficiency."""
-        return [data[i:i + size] for i in range(0, len(data), size)]
-
-def run_benchmark():
-    """Basic execution flow for testing the processor efficiency."""
-    def dummy_io_task(val: int) -> int:
-        time.sleep(0.01)
-        return val + 1
-
-    engine = DataProcessor(max_workers=5)
-    payload = list(range(100))
-    return engine.process_batch(payload, dummy_io_task)
-
-if __name__ == '__main__':
-    run_benchmark()
+    @staticmethod
+    def safe_json_dump(data: Any, indent: int = 4) -> str:
+        """Converts object to JSON string while handling non-serializable objects."""
+        try:
+            return json.dumps(data, indent=indent, default=str)
+        except (TypeError, ValueError) as e:
+            return f"Serialization error: {str(e)}"
