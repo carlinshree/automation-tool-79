@@ -1,30 +1,23 @@
 import re
-from typing import Any
+from typing import Any, Dict, Optional
 
-class ValidationError(Exception):
-    """Custom exception for input validation failures."""
-    pass
+def validate_email(email: str) -> bool:
+    """checks if string matches standard email pattern"""
+    pattern = r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$'
+    return bool(re.match(pattern, email))
 
-def validate_payload(data: dict) -> bool:
-    """Ensures input dictionary has required keys and valid formats."""
-    required_keys = {"task_id", "payload_type", "data_content"}
-    
-    # Verify existence of required keys
-    if not all(key in data for key in required_keys):
-        raise ValidationError(f"Missing one of required keys: {required_keys}")
-    
-    # Validate task_id format (alphanumeric only)
-    if not re.match(r"^[a-zA-Z0-9_-]+$", str(data["task_id"])):
-        raise ValidationError("Invalid task_id format detected")
-        
-    # Validate payload_type enum
-    valid_types = ["process", "archive", "report"]
-    if data["payload_type"] not in valid_types:
-        raise ValidationError(f"payload_type must be one of {valid_types}")
-        
-    # Verify data_content is non-empty string or dict
-    content = data["data_content"]
-    if not isinstance(content, (str, dict)) or not content:
-        raise ValidationError("data_content must be a non-empty string or dictionary")
-        
-    return True
+def sanitize_dict(data: Dict[str, Any]) -> Dict[str, Any]:
+    """removes null values and strips string keys"""
+    return {k.strip(): v for k, v in data.items() if v is not None}
+
+def ensure_list(item: Any) -> list:
+    """coerces input into a list format"""
+    if item is None:
+        return []
+    return item if isinstance(item, list) else [item]
+
+def is_valid_payload(data: Dict[str, Any], required_keys: list) -> bool:
+    """verifies all mandatory keys exist in dict"""
+    if not isinstance(data, dict):
+        return False
+    return all(key in data for key in required_keys)
