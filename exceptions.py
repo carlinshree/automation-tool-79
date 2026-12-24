@@ -1,32 +1,29 @@
 class AutomationError(Exception):
-    """Base exception for all automation-tool-79 errors."""
+    """Base exception for all automation-tool-79 operations."""
     pass
-
 
 class ConfigurationError(AutomationError):
-    """Raised when configuration is invalid or missing."""
-    def __init__(self, key: str, message: str = "Invalid configuration"):
-        self.key = key
-        self.message = f"{message}: '{key}'"
-        super().__init__(self.message)
+    """Raised when configuration values are missing or invalid."""
+    pass
 
+class ProcessingError(AutomationError):
+    """Raised when data processing fails unexpectedly."""
+    pass
 
 class ValidationError(AutomationError):
-    """Raised when data validation fails."""
-    def __init__(self, field: str, reason: str):
-        self.field = field
-        self.reason = reason
-        super().__init__(f"Validation failed for '{field}': {reason}")
-
-
-class ExecutionError(AutomationError):
-    """Raised when a core operation fails during execution."""
-    def __init__(self, task_name: str, details: str):
-        self.task_name = task_name
-        self.details = details
-        super().__init__(f"Task '{task_name}' failed: {details}")
-
-
-class RetryableOperationError(ExecutionError):
-    """Raised when an operation fails but can be safely retried."""
+    """Raised when input data does not meet schema requirements."""
     pass
+
+class ResourceNotFoundError(AutomationError):
+    """Raised when a required resource is missing."""
+    pass
+
+class TimeoutError(AutomationError):
+    """Raised when an operation exceeds execution limits."""
+    pass
+
+def handle_exception(e: Exception) -> str:
+    """Standardized exception formatting for logs."""
+    if isinstance(e, AutomationError):
+        return f"[{e.__class__.__name__}] {str(e)}"
+    return f"[UnexpectedError] {str(e)}"
