@@ -2,32 +2,30 @@ import logging
 from logging.handlers import RotatingFileHandler
 import os
 
-def setup_logger(name="automation_tool", log_file="app.log", level=logging.INFO):
-    """Configure and return a logger with rotating file and console handlers."""
+def setup_logger(name='automation-tool-79', log_file='app.log', level=logging.INFO):
+    """Configures a rotating file logger for system tracking."""
     logger = logging.getLogger(name)
     logger.setLevel(level)
-    
-    if logger.handlers:
-        return logger
-        
-    formatter = logging.Formatter(
-        fmt="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S"
-    )
-    
-    # Console handler setup
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(formatter)
-    logger.addHandler(console_handler)
-    
-    # Rotating file handler setup (5MB per file, max 3 backups)
-    try:
-        file_handler = RotatingFileHandler(
-            log_file, maxBytes=5 * 1024 * 1024, backupCount=3
+
+    # Prevent duplicate handlers if logger is re-initialized
+    if not logger.handlers:
+        formatter = logging.Formatter(
+            '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
         )
-        file_handler.setFormatter(formatter)
-        logger.addHandler(file_handler)
-    except IOError as e:
-        logger.warning(f"Failed to initialize file logger: {e}")
-        
+
+        # Rotate logs: max 5MB, keep 3 backups
+        handler = RotatingFileHandler(
+            log_file, maxBytes=5*1024*1024, backupCount=3
+        )
+        handler.setFormatter(formatter)
+        logger.addHandler(handler)
+
+        # Optional stream handler for console output
+        console = logging.StreamHandler()
+        console.setFormatter(formatter)
+        logger.addHandler(console)
+
     return logger
+
+# Global instance for project usage
+logger = setup_logger()
