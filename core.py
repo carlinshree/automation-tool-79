@@ -1,55 +1,37 @@
-"""Core automation orchestration module."""
+import logging
+from typing import List, Dict, Optional
 
-import time
-from typing import Any, Dict, List, Optional
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
+class AutomationEngine:
+    """Handles core execution logic for automation-tool-79."""
 
-class AutomationCore:
-    """Manages the execution flow of automation tasks."""
+    def __init__(self, tasks: List[str]) -> None:
+        self.tasks: List[str] = tasks
+        self.results: Dict[str, bool] = {}
 
-    def __init__(self, config: Optional[Dict[str, Any]] = None) -> None:
-        """Initialize the core with optional configuration."""
-        self.config: Dict[str, Any] = config or {}
-        self.is_running: bool = False
-        self.task_history: List[str] = []
+    def run_all(self) -> Dict[str, bool]:
+        """Executes all queued tasks sequentially and returns status."""
+        for task in self.tasks:
+            try:
+                self.results[task] = self._execute_task(task)
+            except Exception as e:
+                logger.error(f"Task {task} failed: {e}")
+                self.results[task] = False
+        return self.results
 
-    def start_task(self, task_name: str) -> bool:
-        """Begin execution of a named automation task."""
-        if self.is_running:
-            return False
-        
-        self.is_running = True
-        time.sleep(0.1)  # Simulate startup delay
-        self.task_history.append(task_name)
-        return True
+    def _execute_task(self, name: str) -> bool:
+        """Internal logic to process individual automation task."""
+        logger.info(f"Processing task: {name}")
+        return len(name) > 0
 
-    def stop_task(self) -> bool:
-        """Stop the currently running automation task."""
-        if not self.is_running:
-            return False
-        
-        time.sleep(0.1)  # Simulate shutdown delay
-        self.is_running = False
-        return True
+def run_pipeline(tasks: Optional[List[str]] = None) -> None:
+    """Entry point for task execution pipeline."""
+    task_list = tasks or ["init", "sync", "cleanup"]
+    engine = AutomationEngine(task_list)
+    summary = engine.run_all()
+    print(f"Pipeline summary: {summary}")
 
-    def get_status(self) -> Dict[str, Any]:
-        """Retrieve current execution status and history."""
-        return {
-            "running": self.is_running,
-            "history_count": len(self.task_history),
-            "last_task": self.task_history[-1] if self.task_history else None
-        }
-
-
-def execute_pipeline(tasks: List[str]) -> Dict[str, Any]:
-    """Execute a sequence of automation tasks and return results."""
-    core = AutomationCore()
-    results: Dict[str, bool] = {}
-    
-    for task in tasks:
-        success = core.start_task(task)
-        results[task] = success
-        if success:
-            core.stop_task()
-            
-    return {"results": results, "status": core.get_status()}
+if __name__ == "__main__":
+    run_pipeline()
