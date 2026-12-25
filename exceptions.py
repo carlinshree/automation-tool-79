@@ -1,29 +1,30 @@
 class AutomationError(Exception):
-    """Base exception for all automation-tool-79 operations."""
+    """Base exception for automation-tool-79."""
     pass
 
-class ConfigurationError(AutomationError):
-    """Raised when configuration values are missing or invalid."""
+class PerformanceThresholdExceeded(AutomationError):
+    """Raised when core module operations exceed latency targets."""
+    def __init__(self, operation: str, duration: float):
+        self.message = f"Operation {operation} took {duration:.4f}s"
+        super().__init__(self.message)
+
+class ResourceExhaustionError(AutomationError):
+    """Raised during memory or connection pool pressure."""
     pass
 
-class ProcessingError(AutomationError):
-    """Raised when data processing fails unexpectedly."""
-    pass
+def validate_performance(duration: float, threshold: float = 0.5):
+    """
+    Check execution time against a defined threshold.
+    
+    Args:
+        duration: Actual execution time in seconds
+        threshold: Maximum allowed time in seconds
+    """
+    if duration > threshold:
+        raise PerformanceThresholdExceeded("core_process", duration)
 
-class ValidationError(AutomationError):
-    """Raised when input data does not meet schema requirements."""
-    pass
-
-class ResourceNotFoundError(AutomationError):
-    """Raised when a required resource is missing."""
-    pass
-
-class TimeoutError(AutomationError):
-    """Raised when an operation exceeds execution limits."""
-    pass
-
-def handle_exception(e: Exception) -> str:
-    """Standardized exception formatting for logs."""
-    if isinstance(e, AutomationError):
-        return f"[{e.__class__.__name__}] {str(e)}"
-    return f"[UnexpectedError] {str(e)}"
+class ErrorFactory:
+    """Factory for standardized exception handling in core module."""
+    @staticmethod
+    def raise_resource_error(details: str):
+        raise ResourceExhaustionError(f"Critical resource failure: {details}")
