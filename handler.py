@@ -1,36 +1,37 @@
-import json
-import os
-import time
-from typing import Any, Dict, Optional
+import logging
+import sys
+from typing import Any, Callable, Dict, Optional
 
-def read_json_file(path: str) -> Optional[Dict[str, Any]]:
-    """Safe parsing of configuration or data files."""
+logger = logging.getLogger("automation-tool-79")
+
+class AutomationError(Exception):
+    """Base exception for automation-tool-79 execution errors."""
+    pass
+
+def safe_execute(task_name: str, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Optional[Any]:
+    """Execute a given callable with robust error handling for edge cases."""
     try:
-        if os.path.exists(path):
-            with open(path, 'r', encoding='utf-8') as f:
-                return json.load(f)
-    except (json.JSONDecodeError, IOError):
+        if not callable(func):
+            raise TypeError(f"Task '{task_name}' is not a callable function")
+        
+        logger.info(f"Starting execution of task: {task_name}")
+        result = func(*args, **kwargs)
+        logger.info(f"Successfully completed task: {task_name}")
+        return result
+
+    except TypeError as te:
+        logger.error(f"Type error in task '{task_name}': {te}")
+        raise AutomationError(f"Invalid argument type for {task_name}") from te
+
+    except KeyError as ke:
+        logger.error(f"Missing required key in task '{task_name}': {ke}")
+        raise AutomationError(f"Configuration or data key missing in {task_name}") from ke
+
+    except ValueError as ve:
+        logger.error(f"Value error in task '{task_name}': {ve}")
+        raise AutomationError(f"Invalid value encountered in {task_name}") from ve
+
+    except Exception as exc:
+        logger.critical(f"Unexpected critical failure in task '{task_name}': {exc}", exc_info=True)
+        print(f"Critical error during {task_name}: {exc}", file=sys.stderr)
         return None
-    return None
-
-def write_json_file(path: str, data: Dict[str, Any]) -> bool:
-    """Atomically save data to disk."""
-    try:
-        with open(path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=4)
-        return True
-    except IOError:
-        return False
-
-def get_timestamp() -> str:
-    """ISO 8601 formatted current system time."""
-    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
-
-def ensure_directory(path: str) -> None:
-    """Creation of missing path directories."""
-    if not os.path.exists(path):
-        os.makedirs(path)
-
-def validate_keys(data: Dict[str, Any], required: list) -> bool:
-    """Verification of dictionary schema integrity."""
-    return all(key in data for key in required)
