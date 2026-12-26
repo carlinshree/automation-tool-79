@@ -1,43 +1,37 @@
-import json
 import os
-from typing import Any, Dict, List, Optional
+import shutil
+from pathlib import Path
+from typing import List, Union
 
-def load_json_file(file_path: str) -> Optional[Dict[str, Any]]:
-    """Load and parse a JSON file safely."""
-    if not os.path.exists(file_path):
-        return None
-    
-    try:
-        with open(file_path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    except (json.JSONDecodeError, IOError):
-        return None
+def clear_temporary_directories(target_paths: List[Union[str, Path]]) -> int:
+    """Removes contents of temporary paths to maintain clean state."""
+    count = 0
+    for path_str in target_paths:
+        path = Path(path_str)
+        if path.exists() and path.is_dir():
+            for item in path.iterdir():
+                try:
+                    if item.is_file() or item.is_symlink():
+                        item.unlink()
+                    elif item.is_dir():
+                        shutil.rmtree(item)
+                    count += 1
+                except OSError:
+                    continue
+    return count
 
-def save_json_file(file_path: str, data: Dict[str, Any]) -> bool:
-    """Serialize data and write to a JSON file."""
-    try:
-        with open(file_path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=4)
-        return True
-    except (TypeError, IOError):
+def validate_path_structure(base_path: str, required_folders: List[str]) -> bool:
+    """Verifies directory hierarchy for automation-tool-79."""
+    root = Path(base_path)
+    if not root.exists():
         return False
+    return all((root / folder).is_dir() for folder in required_folders)
 
-def flatten_dict(nested_dict: Dict[str, Any], parent_key: str = '', sep: str = '_') -> Dict[str, Any]:
-    """Flatten a nested dictionary structure using a separator."""
-    items: List[tuple] = []
+def archive_log_files(log_dir: str, archive_dir: str, extension: str = '.log') -> None:
+    """Moves stale logs to archive directory for cleanup."""
+    log_path = Path(log_dir)
+    arch_path = Path(archive_dir)
+    arch_path.mkdir(parents=True, exist_ok=True)
     
-    for k, v in nested_dict.items():
-        new_key = f"{parent_key}{sep}{k}" if parent_key else k
-        if isinstance(v, dict):
-            items.extend(flatten_dict(v, new_key, sep=sep).items())
-        else:
-            items.append((new_key, v))
-            
-    return dict(items)
-
-def chunk_list(data_list: List[Any], chunk_size: int) -> List[List[Any]]:
-    """Split a list into smaller chunks of specified size."""
-    if chunk_size <= 0:
-        raise ValueError("Chunk size must be greater than zero.")
-    
-    return [data_list[i:i + chunk_size] for i in range(0, len(data_list), chunk_size)]
+    for log_file in log_path.glob(f'*{extension}'):
+        shutil.move(str(log_file), str(arch_path / log_file.name))
