@@ -1,44 +1,49 @@
 # automation-tool-79
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+`automation-tool-79` is a robust Python-based utility designed to streamline repetitive filesystem and data-processing tasks. It provides a modular framework for developers to execute complex automation workflows with minimal configuration.
 
-automation-tool-79 is a versatile Python-based utility designed to streamline repetitive digital workflows through modular automation scripts. From managing complex file structures to extracting web data, this tool provides a unified interface for handling daily administrative tasks with minimal manual intervention.
+## Features
 
-### Key Features
+*   **Task Orchestration:** Execute sequential file operations, including batch renaming, format conversion, and directory synchronization using a simple YAML configuration.
+*   **Performance Optimized:** Leverages asynchronous I/O to handle high-volume file processing without blocking the main execution thread.
+*   **Comprehensive Logging:** Integrated logging system that tracks every operation, providing detailed success/failure reports and performance metrics.
+*   **Extensible Plugin System:** Easily inject custom logic through Python hooks, allowing for project-specific automation without modifying the core codebase.
 
-*   **Intelligent File Organizer**: Automatically categorizes and renames batches of files using regex patterns and metadata extraction logic.
-*   **Headless Web Scraper**: Extracts structured JSON data from target websites using a resource-efficient Selenium implementation.
-*   **SMTP Dispatcher**: Sends templated notifications and reports to mailing lists with full support for dynamic attachments.
-*   **Internal Task Scheduler**: A lightweight cron-like manager to trigger sequences at specific intervals without external dependencies.
+## Installation
 
-### Installation
-
-Clone the repository and install the required dependencies using pip:
+Ensure you have Python 3.9+ installed. Clone the repository and install the dependencies:
 
 ```bash
 git clone https://github.com/Developer/automation-tool-79.git
 cd automation-tool-79
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### Basic Usage
+## Usage
 
-The tool is designed for easy integration into existing Python projects or as a standalone script runner.
+Create a `config.yaml` file to define your task parameters and run the tool using the CLI:
 
-```python
-from automation_79 import FileManager, Scraper
-
-# Organize a cluttered directory by file type
-fm = FileManager(directory_path="~/Downloads")
-fm.organize_by_extension()
-
-# Scrape a specific header from a webpage
-scraper = Scraper(headless=True)
-content = scraper.fetch_element("https://example.com", css_selector="h1")
-
-print(f"Successfully automated: {content}")
+```bash
+python main.py --config configs/my_task.yaml
 ```
 
-### License
+**Example `config.yaml`:**
+```yaml
+task_name: "cleanup_logs"
+source_dir: "./data/logs"
+action: "archive"
+retention_days: 30
+```
 
-Distributed under the MIT License. See `LICENSE` for more information.
+For a list of all available commands and flags, run:
+```bash
+python main.py --help
+```
+
+## License
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
