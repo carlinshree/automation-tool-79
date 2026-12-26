@@ -1,37 +1,42 @@
 import os
-import shutil
-from pathlib import Path
-from typing import List, Union
+import json
+import datetime
+from typing import Any, Dict, Optional
 
-def clear_temporary_directories(target_paths: List[Union[str, Path]]) -> int:
-    """Removes contents of temporary paths to maintain clean state."""
-    count = 0
-    for path_str in target_paths:
-        path = Path(path_str)
-        if path.exists() and path.is_dir():
-            for item in path.iterdir():
-                try:
-                    if item.is_file() or item.is_symlink():
-                        item.unlink()
-                    elif item.is_dir():
-                        shutil.rmtree(item)
-                    count += 1
-                except OSError:
-                    continue
-    return count
+def load_json(filepath: str) -> Dict[str, Any]:
+    """Loads data from a JSON file safely."""
+    if not os.path.exists(filepath):
+        return {}
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (json.JSONDecodeError, IOError):
+        return {}
 
-def validate_path_structure(base_path: str, required_folders: List[str]) -> bool:
-    """Verifies directory hierarchy for automation-tool-79."""
-    root = Path(base_path)
-    if not root.exists():
+def save_json(data: Dict[str, Any], filepath: str) -> bool:
+    """Saves a dictionary to a formatted JSON file."""
+    try:
+        directory = os.path.dirname(filepath)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
+        with open(filepath, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=4)
+        return True
+    except (IOError, OSError):
         return False
-    return all((root / folder).is_dir() for folder in required_folders)
 
-def archive_log_files(log_dir: str, archive_dir: str, extension: str = '.log') -> None:
-    """Moves stale logs to archive directory for cleanup."""
-    log_path = Path(log_dir)
-    arch_path = Path(archive_dir)
-    arch_path.mkdir(parents=True, exist_ok=True)
-    
-    for log_file in log_path.glob(f'*{extension}'):
-        shutil.move(str(log_file), str(arch_path / log_file.name))
+def get_env_bool(key: str, default: bool = False) -> bool:
+    """Retrieves an environment variable and casts it to a boolean."""
+    value = os.getenv(key, str(default)).lower()
+    return value in ('true', '1', 't', 'y', 'yes')
+
+def get_timestamp(compact: bool = False) -> str:
+    """Returns a formatted current timestamp string."""
+    fmt = "%Y%m%d_%H%M%S" if compact else "%Y-%m-%d %H:%M:%S"
+    return datetime.datetime.now().strftime(fmt)
+
+def ensure_dir(path: str) -> str:
+    """Creates a directory if it does not exist and returns the path."""
+    if not os.path.exists(path):
+        os.makedirs(path, exist_ok=True)
+    return path
